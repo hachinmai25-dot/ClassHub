@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClassHub – Sign in</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="auth">
+  <h1>ClassHub</h1>
+  <p class="muted">Notes, quizzes and assignments for your class.</p>
+  <div class="tabs">
+    <button class="btn" id="tab-login" onclick="mode('login')">Log in</button>
+    <button class="btn alt" id="tab-signup" onclick="mode('signup')">Create account</button>
+  </div>
+  <div class="card">
+    <div id="signup-only" hidden>
+      <label for="name">Full name</label><input id="name">
+      <label for="role">I am a</label>
+      <select id="role" onchange="document.getElementById('codebox').hidden=this.value!=='professor'">
+        <option value="student">Student</option><option value="professor">Professor</option>
+      </select>
+      <div id="codebox" hidden><label for="code">Professor code</label><input id="code" type="password"></div>
+    </div>
+    <label for="email">Email</label><input id="email" type="email">
+    <label for="password">Password (min 6 characters)</label><input id="password" type="password">
+    <button class="btn" id="go" onclick="submitForm()">Log in</button>
+    <p id="msg" class="muted"></p>
+  </div>
+</div>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script src="js/auth.js"></script>
+</body>
+</html>

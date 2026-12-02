@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClassHub – Student</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="topbar"><strong>ClassHub · Student</strong><span><span id="who"></span> <button class="btn alt" onclick="logout()">Log out</button></span></div>
+<nav>
+  <button data-tab="notes" onclick="show('notes')">Notes</button>
+  <button data-tab="assignments" onclick="show('assignments')">Assignments</button>
+  <button data-tab="quizzes" onclick="show('quizzes')">Quizzes</button>
+  <button data-tab="announcements" onclick="show('announcements')">Announcements</button>
+  <button data-tab="profile" onclick="show('profile')">Profile</button>
+</nav>
+<main>
+  <section class="tab" id="tab-notes"></section>
+  <section class="tab" id="tab-assignments" hidden></section>
+  <section class="tab" id="tab-quizzes" hidden></section>
+  <section class="tab" id="tab-announcements" hidden></section>
+  <section class="tab" id="tab-profile" hidden></section>
+</main>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script src="js/student.js"></script>
+</body>
+</html>
