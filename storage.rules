@@ -1,0 +1,45 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isClassProfessor(classId) {
+      return isSignedIn() &&
+        firestore.get(/databases/(default)/documents/classes/$(classId)).data.professorId == request.auth.uid;
+    }
+
+    function isEnrolledStudent(classId) {
+      return isSignedIn() &&
+        firestore.exists(/databases/(default)/documents/classes/$(classId)/students/$(request.auth.uid));
+    }
+
+    // User profile avatars
+    match /avatars/{uid}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() &&
+        request.auth.uid == uid &&
+        request.resource.size < 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+    }
+
+    // Class lecture notes
+    match /classes/{classId}/notes/{fileName} {
+      allow read: if isClassProfessor(classId) || isEnrolledStudent(classId);
+      allow write: if isClassProfessor(classId);
+    }
+
+    // Assignment attachments
+    match /classes/{classId}/assignments/{assignmentId}/{fileName} {
+      allow read: if isClassProfessor(classId) || isEnrolledStudent(classId);
+      allow write: if isClassProfessor(classId);
+    }
+
+    // Student assignment submissions
+    match /classes/{classId}/submissions/{assignmentId}/{studentId}/{fileName} {
+      allow read: if isClassProfessor(classId) || (isSignedIn() && request.auth.uid == studentId);
+      allow write: if isEnrolledStudent(classId) && request.auth.uid == studentId;
+    }
+  }
+}

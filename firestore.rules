@@ -1,0 +1,139 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isProfessor() {
+      return isSignedIn() && userRole() == 'professor';
+    }
+
+    function isStudent() {
+      return isSignedIn() && userRole() == 'student';
+    }
+
+    function isClassProfessor(classId) {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/classes/$(classId)).data.professorId == request.auth.uid;
+    }
+
+    function isEnrolledStudent(classId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/classes/$(classId)/students/$(request.auth.uid));
+    }
+
+    function canAccessClass(classId) {
+      return isClassProfessor(classId) || isEnrolledStudent(classId);
+    }
+
+    // Users collection
+    match /users/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow create: if isSignedIn() &&
+        request.auth.uid == uid &&
+        request.resource.data.role in ['student', 'professor'];
+      allow update: if isSignedIn() &&
+        request.auth.uid == uid &&
+        request.resource.data.role == resource.data.role;
+      allow delete: if false;
+
+      match /enrollments/{classId} {
+        allow read, write: if isSignedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // Join code lookup (single-doc get only, never listable)
+    match /joinCodes/{code} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isProfessor() && request.resource.data.professorId == request.auth.uid;
+      allow update, delete: if isProfessor() && resource.data.professorId == request.auth.uid;
+    }
+
+    // Classes and subcollections
+    match /classes/{classId} {
+      allow read: if isSignedIn() &&
+        (resource.data.professorId == request.auth.uid || isEnrolledStudent(classId));
+      allow create: if isProfessor() && request.resource.data.professorId == request.auth.uid;
+      allow update, delete: if isProfessor() && resource.data.professorId == request.auth.uid;
+
+      // Enrolled students
+      match /students/{uid} {
+        allow read: if isClassProfessor(classId) || (isSignedIn() && request.auth.uid == uid);
+        allow create: if isStudent() &&
+          request.auth.uid == uid &&
+          request.resource.data.uid == uid &&
+          request.resource.data.joinCode ==
+            get(/databases/$(database)/documents/classes/$(classId)).data.joinCode;
+        allow update: if isSignedIn() &&
+          request.auth.uid == uid &&
+          request.resource.data.uid == uid &&
+          request.resource.data.joinCode == resource.data.joinCode;
+        allow delete: if isClassProfessor(classId) || (isSignedIn() && request.auth.uid == uid);
+      }
+
+      // Lecture notes
+      match /notes/{noteId} {
+        allow read: if canAccessClass(classId);
+        allow create, update, delete: if isClassProfessor(classId);
+      }
+
+      // Assignments and submissions
+      match /assignments/{assignmentId} {
+        allow read: if canAccessClass(classId);
+        allow create, update, delete: if isClassProfessor(classId);
+
+        match /submissions/{studentId} {
+          allow read: if isClassProfessor(classId) ||
+            (isEnrolledStudent(classId) && request.auth.uid == studentId);
+          allow create: if isEnrolledStudent(classId) &&
+            request.auth.uid == studentId &&
+            request.resource.data.studentId == studentId &&
+            request.resource.data.marks == null;
+          allow update: if isClassProfessor(classId) ||
+            (isEnrolledStudent(classId) &&
+              request.auth.uid == studentId &&
+              resource.data.marks == null &&
+              request.resource.data.marks == null &&
+              request.resource.data.studentId == studentId);
+          allow delete: if isClassProfessor(classId);
+        }
+      }
+
+      // Quizzes, protected answer keys, and attempts
+      match /quizzes/{quizId} {
+        allow read: if canAccessClass(classId);
+        allow create, update, delete: if isClassProfessor(classId);
+
+        match /answerKeys/{keyDoc} {
+          allow read: if isClassProfessor(classId) ||
+            (isEnrolledStudent(classId) &&
+              exists(/databases/$(database)/documents/classes/$(classId)/quizzes/$(quizId)/attempts/$(request.auth.uid)));
+          allow create, update, delete: if isClassProfessor(classId);
+        }
+
+        match /attempts/{studentId} {
+          allow read: if isClassProfessor(classId) ||
+            (isEnrolledStudent(classId) && request.auth.uid == studentId);
+          allow create: if isEnrolledStudent(classId) &&
+            request.auth.uid == studentId &&
+            request.resource.data.studentId == studentId &&
+            request.resource.data.score == null &&
+            !exists(/databases/$(database)/documents/classes/$(classId)/quizzes/$(quizId)/attempts/$(studentId));
+          allow update: if isClassProfessor(classId) ||
+            (isEnrolledStudent(classId) &&
+              request.auth.uid == studentId &&
+              resource.data.score == null &&
+              request.resource.data.answers == resource.data.answers &&
+              request.resource.data.studentId == studentId);
+          allow delete: if isClassProfessor(classId);
+        }
+      }
+    }
+  }
+}
